@@ -14,6 +14,7 @@ import { getRemainingRefineCount, refinePrompt } from '../api/ai';
 import { AI_MODELS, extractApiError } from '../constants/promptOptions';
 import type { PromptRefineResponse } from '../types/ai';
 import type { AiModel } from '../types/prompt';
+import { trackEvent } from '../utils/analytics';
 
 interface RefineInputSnapshot {
   originalPrompt: string;
@@ -94,6 +95,10 @@ export function AiRefinePage() {
         targetModel,
         goal: goal.trim(),
       });
+      trackEvent('prompt_improve', {
+        ai_model: targetModel || 'ALL',
+        has_goal: Boolean(goal.trim()),
+      });
     } catch (error) {
       const { status, code, message } = extractApiError(
         error,
@@ -132,6 +137,10 @@ export function AiRefinePage() {
       await navigator.clipboard.writeText(result.refinedPrompt);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
+      trackEvent('prompt_copy', {
+        ai_model: targetModel || 'ALL',
+        source: 'ai_refine',
+      });
     } catch {
       setErrorBanner({
         title: '복사 실패',

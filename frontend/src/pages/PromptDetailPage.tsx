@@ -25,6 +25,7 @@ import {
 } from '../constants/promptOptions';
 import { useAuth } from '../context/AuthContext';
 import type { PromptResponse } from '../types/prompt';
+import { trackEvent } from '../utils/analytics';
 
 export function PromptDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -78,6 +79,12 @@ export function PromptDetailPage() {
       await navigator.clipboard.writeText(prompt.content);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
+      trackEvent('prompt_copy', {
+        prompt_id: prompt.id,
+        ai_model: prompt.aiModel,
+        category: prompt.category,
+        source: 'detail',
+      });
 
       const newCopyCount = await increasePromptCopyCount(prompt.id);
       setPrompt((prev) =>
