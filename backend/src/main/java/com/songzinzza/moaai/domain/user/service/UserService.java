@@ -9,6 +9,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,7 +23,9 @@ import com.songzinzza.moaai.domain.user.dto.AdminUserResponse;
 import com.songzinzza.moaai.domain.user.dto.MyPageSummaryResponse;
 import com.songzinzza.moaai.domain.user.dto.UserProfileUpdateRequest;
 import com.songzinzza.moaai.domain.user.dto.UserResponse;
+import com.songzinzza.moaai.domain.user.entity.Role;
 import com.songzinzza.moaai.domain.user.entity.User;
+import com.songzinzza.moaai.domain.user.entity.UserStatus;
 import com.songzinzza.moaai.domain.user.repository.UserRepository;
 import com.songzinzza.moaai.global.common.PageResponse;
 import com.songzinzza.moaai.global.config.RedisCacheConfig;
@@ -41,6 +44,7 @@ public class UserService {
   private final PromptLikeRepository promptLikeRepository;
   private final PromptBookmarkRepository promptBookmarkRepository;
   private final ImageStorageService imageStorageService;
+  private final StringRedisTemplate redisTemplate;
 
   public UserResponse getMyInfo(Long userId) {
     User user = userRepository.findById(userId)
@@ -146,9 +150,12 @@ public class UserService {
     return UserResponse.from(user);
   }
 
-  public PageResponse<AdminUserResponse> getAdminUsers(String keyword, Pageable pageable) {
+  public PageResponse<AdminUserResponse> getAdminUsers(
+      String keyword,
+      UserStatus status,
+      Pageable pageable) {
     String normalizedKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
-    Page<User> usersPage = userRepository.searchAdminUsers(normalizedKeyword, pageable);
+    Page<User> usersPage = userRepository.searchAdminUsers(normalizedKeyword, status, pageable);
 
     List<Long> userIds = usersPage.getContent().stream()
         .map(User::getId)
@@ -167,5 +174,62 @@ public class UserService {
         user -> AdminUserResponse.of(user, promptCountMap.getOrDefault(user.getId(), 0L)));
 
     return PageResponse.from(responsePage);
+  }
+
+  @Transactional
+  @CacheEvict(cacheNames = RedisCacheConfig.ADMIN_DASHBOARD, allEntries = true)
+  public AdminUserResponse updateAdminUserStatus(
+      Long adminId,
+      Long targetUserId,
+      UserStatus status) {
+    User targetUser = userRepository.findById(targetUserId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+    validateAdminTargetAction(adminId, targetUser);
+
+    targetUser.updateStatus(status);
+    if (status == UserStatus.SUSPENDED) {
+      redisTemplate.delete("refresh:" + targetUserId);
+    }
+
+    long promptCount = promptRepository.countByUserId(targetUserId);
+    return AdminUserResponse.of(targetUser, promptCount);
+  }
+
+  @Transactional
+  @Caching(evict = {
+      @CacheEvict(cacheNames = RedisCacheConfig.ADMIN_DASHBOARD, allEntries = true),
+      @CacheEvict(cacheNames = RedisCacheConfig.PUBLIC_STATS_SUMMARY, allEntries = true),
+      @CacheEvict(cacheNames = RedisCacheConfig.PROMPT_LIST, allEntries = true),
+      @CacheEvict(cacheNames = RedisCacheConfig.PROMPT_DETAIL, allEntries = true)
+  })
+  public void deleteAdminUser(Long adminId, Long targetUserId) {
+    User targetUser = userRepository.findById(targetUserId)
+        .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+
+    validateAdminTargetAction(adminId, targetUser);
+
+    List<Long> userPromptIds = promptRepository.findIdsByUserId(targetUserId);
+    if (!userPromptIds.isEmpty()) {
+      promptLikeRepository.deleteByPromptIdIn(userPromptIds);
+      promptBookmarkRepository.deleteByPromptIdIn(userPromptIds);
+    }
+
+    promptLikeRepository.deleteByUserId(targetUserId);
+    promptBookmarkRepository.deleteByUserId(targetUserId);
+    promptRepository.deleteByUserId(targetUserId);
+
+    if (targetUser.getProfileImageUrl() != null) {
+      imageStorageService.delete(targetUser.getProfileImageUrl());
+    }
+
+    redisTemplate.delete("refresh:" + targetUserId);
+    userRepository.delete(targetUser);
+  }
+
+  private void validateAdminTargetAction(Long adminId, User targetUser) {
+    if (targetUser.getId().equals(adminId) || targetUser.getRole() == Role.ADMIN) {
+      throw new BusinessException(ErrorCode.CANNOT_MODIFY_ADMIN_ACCOUNT);
+    }
   }
 }

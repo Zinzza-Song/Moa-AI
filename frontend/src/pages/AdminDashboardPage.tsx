@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
+  Ban,
   BarChart3,
   Bookmark,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -15,29 +17,38 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Trash2,
   UserPlus,
   Users,
   Wand2,
 } from 'lucide-react';
 import {
+  deleteAdminUser,
   getAdminDashboard,
   getAdminUsers,
   refreshAdminDashboard,
+  updateAdminUserStatus,
 } from '../api/stats';
 import {
   AI_MODEL_LABEL_MAP,
   CATEGORY_LABEL_MAP,
   extractApiError,
 } from '../constants/promptOptions';
+import { useAuth } from '../context/AuthContext';
 import type { PageResponse } from '../types/api';
 import type { AiModel, PromptCategory } from '../types/prompt';
 import type {
   AdminDashboardResponse,
   AdminUserResponse,
   TopPromptStat,
+  UserStatus,
 } from '../types/stats';
 
 type AdminTab = 'stats' | 'users';
+type ConfirmAction = {
+  type: 'suspend' | 'activate' | 'delete';
+  user: AdminUserResponse;
+};
 
 function formatTimestamp(isoString: string): string {
   if (!isoString) return '-';
@@ -139,6 +150,7 @@ function PromptRankList({
 }
 
 export function AdminDashboardPage() {
+  const { user: currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState<AdminTab>('stats');
 
   const [dashboard, setDashboard] = useState<AdminDashboardResponse | null>(
@@ -154,7 +166,14 @@ export function AdminDashboardPage() {
   const [usersError, setUsersError] = useState<string | null>(null);
   const [userSearchInput, setUserSearchInput] = useState<string>('');
   const [userKeyword, setUserKeyword] = useState<string>('');
+  const [userStatusFilter, setUserStatusFilter] = useState<UserStatus | ''>('');
   const [userPageNum, setUserPageNum] = useState<number>(0);
+
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(
+    null,
+  );
+  const [isActionSubmitting, setIsActionSubmitting] = useState<boolean>(false);
+  const [userActionError, setUserActionError] = useState<string | null>(null);
 
   const loadDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -183,6 +202,7 @@ export function AdminDashboardPage() {
     try {
       const data = await getAdminUsers({
         keyword: userKeyword || undefined,
+        status: userStatusFilter || undefined,
         page: userPageNum,
         size: 10,
       });
@@ -196,7 +216,7 @@ export function AdminDashboardPage() {
     } finally {
       setIsUsersLoading(false);
     }
-  }, [userKeyword, userPageNum]);
+  }, [userKeyword, userStatusFilter, userPageNum]);
 
   useEffect(() => {
     if (activeTab === 'users') {
@@ -213,7 +233,34 @@ export function AdminDashboardPage() {
   const handleResetUserSearch = () => {
     setUserSearchInput('');
     setUserKeyword('');
+    setUserStatusFilter('');
     setUserPageNum(0);
+  };
+
+  const handleConfirmUserAction = async () => {
+    if (!confirmAction || isActionSubmitting) return;
+    setIsActionSubmitting(true);
+    setUserActionError(null);
+    try {
+      if (confirmAction.type === 'suspend') {
+        await updateAdminUserStatus(confirmAction.user.id, 'SUSPENDED');
+      } else if (confirmAction.type === 'activate') {
+        await updateAdminUserStatus(confirmAction.user.id, 'ACTIVE');
+      } else {
+        await deleteAdminUser(confirmAction.user.id);
+      }
+      setConfirmAction(null);
+      await Promise.all([loadUsers(), loadDashboard()]);
+    } catch (error) {
+      const { message } = extractApiError(
+        error,
+        '회원 상태 변경 또는 삭제 처리에 실패했습니다.',
+      );
+      setUserActionError(message);
+      setConfirmAction(null);
+    } finally {
+      setIsActionSubmitting(false);
+    }
   };
 
   const handleRefresh = async () => {
@@ -556,7 +603,7 @@ export function AdminDashboardPage() {
       ) : (
         /* 회원 관리 탭 */
         <div className="space-y-5">
-          {/* 닉네임·이메일 검색창 */}
+          {/* 닉네임·이메일 검색창 + 상태 필터 */}
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
             <form
               onSubmit={handleUserSearchSubmit}
@@ -572,13 +619,28 @@ export function AdminDashboardPage() {
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
                 />
               </div>
+
+              <select
+                value={userStatusFilter}
+                onChange={(e) => {
+                  setUserStatusFilter(e.target.value as UserStatus | '');
+                  setUserPageNum(0);
+                }}
+                aria-label="계정 상태 필터"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="">전체 상태</option>
+                <option value="ACTIVE">정상</option>
+                <option value="SUSPENDED">정지됨</option>
+              </select>
+
               <button
                 type="submit"
                 className="cursor-pointer rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800"
               >
                 검색
               </button>
-              {userKeyword && (
+              {(userKeyword || userStatusFilter) && (
                 <button
                   type="button"
                   onClick={handleResetUserSearch}
@@ -589,6 +651,12 @@ export function AdminDashboardPage() {
               )}
             </form>
           </section>
+
+          {userActionError && (
+            <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+              {userActionError}
+            </div>
+          )}
 
           {usersError ? (
             <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
@@ -616,20 +684,20 @@ export function AdminDashboardPage() {
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
               <Users className="mx-auto h-10 w-10 text-slate-300" />
               <h2 className="mt-3 text-base font-semibold text-slate-900">
-                {userKeyword
+                {userKeyword || userStatusFilter
                   ? '검색 조건에 맞는 회원이 없습니다'
                   : '등록된 회원이 없습니다'}
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                {userKeyword
-                  ? '다른 닉네임이나 이메일 키워드로 다시 검색해 보세요.'
+                {userKeyword || userStatusFilter
+                  ? '다른 검색어나 상태 필터로 다시 조회해 보세요.'
                   : '아직 가입한 회원이 없습니다.'}
               </p>
             </div>
           ) : (
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[760px] text-left text-sm">
+                <table className="w-full min-w-[960px] text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
                       <th className="px-4 py-3">ID</th>
@@ -637,49 +705,127 @@ export function AdminDashboardPage() {
                       <th className="px-4 py-3">이메일</th>
                       <th className="px-4 py-3">가입 방식</th>
                       <th className="px-4 py-3">권한</th>
+                      <th className="px-4 py-3">상태</th>
                       <th className="px-4 py-3 text-right">작성 프롬프트</th>
                       <th className="px-4 py-3">가입일시</th>
+                      <th className="px-4 py-3 text-right">관리</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {usersPage.content.map((member) => (
-                      <tr
-                        key={member.id}
-                        className="transition-colors hover:bg-slate-50/70"
-                      >
-                        <td className="px-4 py-3 font-mono text-xs text-slate-500">
-                          #{member.id}
-                        </td>
-                        <td className="px-4 py-3 font-semibold text-slate-900">
-                          {member.nickname}
-                        </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {member.email}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                            {member.provider}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                              member.role === 'ADMIN'
-                                ? 'bg-indigo-50 text-indigo-700'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {member.role}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold text-slate-800">
-                          {member.promptCount.toLocaleString()}개
-                        </td>
-                        <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-500">
-                          {formatTimestamp(member.createdAt)}
-                        </td>
-                      </tr>
-                    ))}
+                    {usersPage.content.map((member) => {
+                      const isProtectedAccount =
+                        member.id === currentUser?.id ||
+                        member.role === 'ADMIN';
+                      const isSuspended = member.status === 'SUSPENDED';
+
+                      return (
+                        <tr
+                          key={member.id}
+                          className="transition-colors hover:bg-slate-50/70"
+                        >
+                          <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                            #{member.id}
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-slate-900">
+                            {member.nickname}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            {member.email}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                              {member.provider}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                member.role === 'ADMIN'
+                                  ? 'bg-indigo-50 text-indigo-700'
+                                  : 'bg-slate-100 text-slate-600'
+                              }`}
+                            >
+                              {member.role}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                isSuspended
+                                  ? 'bg-rose-50 text-rose-700'
+                                  : 'bg-emerald-50 text-emerald-700'
+                              }`}
+                            >
+                              {isSuspended ? '정지됨' : '정상'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold text-slate-800">
+                            {member.promptCount.toLocaleString()}개
+                          </td>
+                          <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-500">
+                            {formatTimestamp(member.createdAt)}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isProtectedAccount || isActionSubmitting}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    type: isSuspended ? 'activate' : 'suspend',
+                                    user: member,
+                                  })
+                                }
+                                title={
+                                  isProtectedAccount
+                                    ? '관리자 계정은 정지할 수 없습니다.'
+                                    : isSuspended
+                                      ? '정지 해제'
+                                      : '계정 정지'
+                                }
+                                className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                  isSuspended
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                }`}
+                              >
+                                {isSuspended ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>정지 해제</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Ban className="h-3.5 w-3.5" />
+                                    <span>정지</span>
+                                  </>
+                                )}
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={isProtectedAccount || isActionSubmitting}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    type: 'delete',
+                                    user: member,
+                                  })
+                                }
+                                title={
+                                  isProtectedAccount
+                                    ? '관리자 계정은 삭제할 수 없습니다.'
+                                    : '계정 삭제'
+                                }
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>삭제</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -732,6 +878,77 @@ export function AdminDashboardPage() {
               </button>
             </nav>
           )}
+        </div>
+      )}
+
+      {/* 정지 / 정지 해제 / 삭제 확인 모달 */}
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-user-confirm-title"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <h2
+              id="admin-user-confirm-title"
+              className="text-lg font-bold text-slate-900"
+            >
+              {confirmAction.type === 'suspend'
+                ? '계정을 정지하시겠습니까?'
+                : confirmAction.type === 'activate'
+                  ? '계정 정지를 해제하시겠습니까?'
+                  : '회원을 영구 삭제하시겠습니까?'}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              대상 회원:{' '}
+              <strong className="font-semibold text-slate-900">
+                {confirmAction.user.nickname}
+              </strong>{' '}
+              ({confirmAction.user.email})
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+              {confirmAction.type === 'suspend'
+                ? '정지된 계정은 즉시 로그인 및 API 접근이 차단되며, 기존 리프레시 토큰이 만료됩니다.'
+                : confirmAction.type === 'activate'
+                  ? '정상 상태로 복구되면 다시 로그인 및 서비스 이용이 가능해집니다.'
+                  : '삭제 시 해당 회원이 작성한 모든 프롬프트, 좋아요, 북마크 데이터가 함께 삭제되며 복구할 수 없습니다.'}
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isActionSubmitting}
+                onClick={() => setConfirmAction(null)}
+                className="cursor-pointer rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={isActionSubmitting}
+                onClick={() => void handleConfirmUserAction()}
+                className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  confirmAction.type === 'delete'
+                    ? 'bg-red-600 hover:bg-red-700'
+                    : confirmAction.type === 'suspend'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {isActionSubmitting && (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                )}
+                <span>
+                  {confirmAction.type === 'suspend'
+                    ? '정지하기'
+                    : confirmAction.type === 'activate'
+                      ? '정지 해제'
+                      : '영구 삭제'}
+                </span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

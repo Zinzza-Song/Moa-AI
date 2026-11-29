@@ -47,6 +47,10 @@ public class User extends BaseTimeEntity {
   @Column(name = "profile_image_url", length = 500)
   private String profileImageUrl;
 
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private UserStatus status = UserStatus.ACTIVE;
+
   @Builder
   public User(String email, String nickname, SocialProvider provider, String providerId, Role role) {
     this.email = email;
@@ -54,6 +58,17 @@ public class User extends BaseTimeEntity {
     this.provider = provider;
     this.providerId = providerId;
     this.role = role != null ? role : Role.USER;
+    this.status = UserStatus.ACTIVE;
+  }
+
+  public boolean isSuspended() {
+    return this.status == UserStatus.SUSPENDED;
+  }
+
+  public void updateStatus(UserStatus status) {
+    if (status != null) {
+      this.status = status;
+    }
   }
 
   public void updateNickname(String nickname) {

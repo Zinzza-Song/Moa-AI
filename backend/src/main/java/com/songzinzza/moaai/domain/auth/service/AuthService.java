@@ -6,6 +6,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import com.songzinzza.moaai.domain.auth.dto.TokenResponse;
+import com.songzinzza.moaai.domain.user.entity.User;
+import com.songzinzza.moaai.domain.user.repository.UserRepository;
 import com.songzinzza.moaai.global.exception.BusinessException;
 import com.songzinzza.moaai.global.exception.ErrorCode;
 import com.songzinzza.moaai.global.security.jwt.JwtProvider;
@@ -17,6 +19,7 @@ import lombok.RequiredArgsConstructor;
 public class AuthService {
   private final JwtProvider jwtProvider;
   private final StringRedisTemplate redisTemplate;
+  private final UserRepository userRepository;
 
   public TokenResponse reissue(String refreshToken) {
     if (!jwtProvider.validateToken(refreshToken))
@@ -25,6 +28,16 @@ public class AuthService {
     Long userId = jwtProvider.getUserId(refreshToken);
     String role = jwtProvider.getRole(refreshToken);
     String redisKey = "refresh:" + userId;
+
+    User user = userRepository.findById(userId)
+        .orElseThrow(() -> {
+          redisTemplate.delete(redisKey);
+          return new BusinessException(ErrorCode.USER_NOT_FOUND);
+        });
+    if (user.isSuspended()) {
+      redisTemplate.delete(redisKey);
+      throw new BusinessException(ErrorCode.USER_SUSPENDED);
+    }
 
     String savedToken = redisTemplate.opsForValue().get(redisKey);
     if (savedToken == null || !savedToken.equals(refreshToken))

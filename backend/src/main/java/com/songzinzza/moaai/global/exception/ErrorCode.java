@@ -18,6 +18,8 @@ public enum ErrorCode { // 에러 코드들
   ACCESS_DENIED(HttpStatus.FORBIDDEN, "A003", "접근 권한이 없습니다."),
   USER_NOT_FOUND(HttpStatus.NOT_FOUND, "U001", "사용자를 찾을 수 없습니다."),
   DUPLICATE_NICKNAME(HttpStatus.CONFLICT, "U002", "이미 사용 중인 닉네임입니다."),
+  USER_SUSPENDED(HttpStatus.FORBIDDEN, "U003", "정지된 계정입니다."),
+  CANNOT_MODIFY_ADMIN_ACCOUNT(HttpStatus.BAD_REQUEST, "U004", "관리자 계정은 정지하거나 삭제할 수 없습니다."),
 
   // Prompt
   PROMPT_NOT_FOUND(HttpStatus.NOT_FOUND, "P001", "프롬프트를 찾을 수 없습니다."),

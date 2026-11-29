@@ -28,7 +28,9 @@ export function OAuth2CallbackPage() {
 
       if (errorParam) {
         setErrorMessage(
-          `소셜 로그인에 실패했습니다. (${errorParam}) 로그인 페이지로 이동합니다.`,
+          errorParam === 'suspended'
+            ? '정지된 계정입니다. 관리자에게 문의해 주세요. 로그인 페이지로 이동합니다.'
+            : `소셜 로그인에 실패했습니다. (${errorParam}) 로그인 페이지로 이동합니다.`,
         );
         redirectTimer = window.setTimeout(() => {
           navigate('/login', { replace: true });

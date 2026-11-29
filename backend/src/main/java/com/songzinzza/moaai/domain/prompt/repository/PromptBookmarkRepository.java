@@ -24,6 +24,14 @@ public interface PromptBookmarkRepository extends JpaRepository<PromptBookmark, 
 
   void deleteByPromptId(Long promptId);
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("DELETE FROM PromptBookmark pb WHERE pb.prompt.id IN :promptIds")
+  void deleteByPromptIdIn(@Param("promptIds") List<Long> promptIds);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("DELETE FROM PromptBookmark pb WHERE pb.user.id = :userId")
+  void deleteByUserId(@Param("userId") Long userId);
+
   @Modifying
   @Query("DELETE FROM PromptBookmark pb WHERE pb.user.id = :userId AND pb.prompt.id = :promptId")
   int deleteByUserIdAndPromptId(@Param("userId") Long userId, @Param("promptId") Long promptId);

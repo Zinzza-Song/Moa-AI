@@ -53,12 +53,15 @@ export interface PublicStatsSummaryResponse {
   updatedAt: string;
 }
 
+export type UserStatus = 'ACTIVE' | 'SUSPENDED';
+
 export interface AdminUserResponse {
   id: number;
   nickname: string;
   email: string;
   role: Role;
   provider: SocialProvider;
+  status: UserStatus;
   createdAt: string;
   promptCount: number;
 }
@@ -67,4 +70,5 @@ export interface AdminUserListParams {
   page?: number;
   size?: number;
   keyword?: string;
+  status?: UserStatus;
 }

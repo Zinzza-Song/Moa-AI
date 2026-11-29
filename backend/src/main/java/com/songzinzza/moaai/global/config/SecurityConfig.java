@@ -11,6 +11,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -62,9 +63,14 @@ public class SecurityConfig {
             .userInfoEndpoint(userInfo -> userInfo
                 .userService(customOAuth2UserService))
             .successHandler(oAuth2SuccessHandler)
-            .failureHandler((req, res, exception) -> res
-                .sendRedirect(frontendUrl
-                    + "/oauth2/callback?error=oauth2_failed")))
+            .failureHandler((req, res, exception) -> {
+              String errorParam = "oauth2_failed";
+              if (exception instanceof OAuth2AuthenticationException oauthEx
+                  && "user_suspended".equals(oauthEx.getError().getErrorCode())) {
+                errorParam = "suspended";
+              }
+              res.sendRedirect(frontendUrl + "/oauth2/callback?error=" + errorParam);
+            }))
         .exceptionHandling(ex -> ex
             .authenticationEntryPoint((req, res, e) -> {
               res.setStatus(ErrorCode.UNAUTHORIZED.getStatus().value());

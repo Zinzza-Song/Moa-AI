@@ -5,6 +5,7 @@ import type {
   AdminUserListParams,
   AdminUserResponse,
   PublicStatsSummaryResponse,
+  UserStatus,
 } from '../types/stats';
 
 export async function getAdminDashboard(): Promise<AdminDashboardResponse> {
@@ -36,9 +37,25 @@ export async function getAdminUsers(
   >('/admin/users', {
     params: {
       ...(params.keyword?.trim() ? { keyword: params.keyword.trim() } : {}),
+      ...(params.status ? { status: params.status } : {}),
       page: params.page ?? 0,
       size: params.size ?? 10,
     },
   });
   return data.data;
+}
+
+export async function updateAdminUserStatus(
+  userId: number,
+  status: UserStatus,
+): Promise<AdminUserResponse> {
+  const { data } = await apiClient.patch<ApiResponse<AdminUserResponse>>(
+    `/admin/users/${userId}/status`,
+    { status },
+  );
+  return data.data;
+}
+
+export async function deleteAdminUser(userId: number): Promise<void> {
+  await apiClient.delete<ApiResponse<void>>(`/admin/users/${userId}`);
 }

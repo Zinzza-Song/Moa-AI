@@ -24,6 +24,14 @@ public interface PromptLikeRepository extends JpaRepository<PromptLike, Long> {
 
   void deleteByPromptId(Long promptId);
 
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("DELETE FROM PromptLike pl WHERE pl.prompt.id IN :promptIds")
+  void deleteByPromptIdIn(@Param("promptIds") List<Long> promptIds);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("DELETE FROM PromptLike pl WHERE pl.user.id = :userId")
+  void deleteByUserId(@Param("userId") Long userId);
+
   @Modifying
   @Query("DELETE FROM PromptLike pl WHERE pl.user.id = :userId AND pl.prompt.id = :promptId")
   int deleteByUserIdAndPromptId(@Param("userId") Long userId, @Param("promptId") Long promptId);

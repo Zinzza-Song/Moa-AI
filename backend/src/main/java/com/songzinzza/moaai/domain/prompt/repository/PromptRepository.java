@@ -116,4 +116,11 @@ public interface PromptRepository extends JpaRepository<Prompt, Long> {
       GROUP BY p.user.id
       """)
   List<Object[]> countPromptsByUserIds(@Param("userIds") Collection<Long> userIds);
+
+  @Query("SELECT p.id FROM Prompt p WHERE p.user.id = :userId")
+  List<Long> findIdsByUserId(@Param("userId") Long userId);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query("DELETE FROM Prompt p WHERE p.user.id = :userId")
+  void deleteByUserId(@Param("userId") Long userId);
 }

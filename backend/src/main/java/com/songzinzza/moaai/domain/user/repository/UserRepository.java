@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import com.songzinzza.moaai.domain.user.entity.SocialProvider;
 import com.songzinzza.moaai.domain.user.entity.User;
+import com.songzinzza.moaai.domain.user.entity.UserStatus;
 
 public interface UserRepository extends JpaRepository<User, Long> {
   Optional<User> findByProviderAndProviderId(SocialProvider provider, String providerId);
@@ -21,10 +22,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   @Query("""
       SELECT u FROM User u
-      WHERE (:keyword IS NULL OR :keyword = ''
-           OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%'))
-           OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
+      WHERE (:status IS NULL OR u.status = :status)
+        AND (:keyword IS NULL OR :keyword = ''
+             OR LOWER(u.nickname) LIKE LOWER(CONCAT('%', :keyword, '%'))
+             OR LOWER(u.email) LIKE LOWER(CONCAT('%', :keyword, '%')))
       ORDER BY u.createdAt DESC, u.id DESC
       """)
-  Page<User> searchAdminUsers(@Param("keyword") String keyword, Pageable pageable);
+  Page<User> searchAdminUsers(
+      @Param("keyword") String keyword,
+      @Param("status") UserStatus status,
+      Pageable pageable);
 }

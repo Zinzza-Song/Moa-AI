@@ -3,6 +3,7 @@ package com.songzinzza.moaai.global.security.oauth2;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,11 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
             .provider(provider)
             .role(Role.USER)
             .build()));
+
+    if (user.isSuspended()) {
+      throw new OAuth2AuthenticationException(
+          new OAuth2Error("user_suspended", "정지된 계정입니다.", null));
+    }
 
     return new CustomOAuth2User(user, oAuth2User.getAttributes());
   }

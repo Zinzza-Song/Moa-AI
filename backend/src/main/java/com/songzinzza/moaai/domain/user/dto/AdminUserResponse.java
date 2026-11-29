@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import com.songzinzza.moaai.domain.user.entity.Role;
 import com.songzinzza.moaai.domain.user.entity.SocialProvider;
 import com.songzinzza.moaai.domain.user.entity.User;
+import com.songzinzza.moaai.domain.user.entity.UserStatus;
 
 public record AdminUserResponse(
     Long id,
@@ -12,6 +13,7 @@ public record AdminUserResponse(
     String email,
     Role role,
     SocialProvider provider,
+    UserStatus status,
     LocalDateTime createdAt,
     long promptCount) {
   public static AdminUserResponse of(User user, long promptCount) {
@@ -21,6 +23,7 @@ public record AdminUserResponse(
         user.getEmail(),
         user.getRole(),
         user.getProvider(),
+        user.getStatus(),
         user.getCreatedAt(),
         promptCount);
   }
