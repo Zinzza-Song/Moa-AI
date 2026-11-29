@@ -1,10 +1,11 @@
-import { Sparkles } from 'lucide-react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 type OAuth2Provider = 'google' | 'kakao' | 'naver';
 
-const BACKEND_OAUTH2_BASE_URL = 'http://localhost:8080/oauth2/authorization';
+const BACKEND_OAUTH2_BASE_URL = import.meta.env.DEV
+  ? 'http://localhost:8080/oauth2/authorization'
+  : '/oauth2/authorization';
 
 export function LoginPage() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -25,9 +26,11 @@ export function LoginPage() {
     <div className="flex min-h-[65vh] items-center justify-center px-4">
       <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm">
-            <Sparkles className="h-6 w-6" />
-          </div>
+          <img
+            src="/logo.png"
+            alt="MoaAI"
+            className="h-14 w-14 rounded-2xl object-cover shadow-sm"
+          />
           <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">
             MoaAI 로그인
           </h1>
@@ -93,7 +96,21 @@ export function LoginPage() {
         </div>
 
         <p className="mt-6 text-center text-xs leading-relaxed text-slate-400">
-          로그인 시 MoaAI의 서비스 이용약관 및 개인정보 처리방침에 동의하게 됩니다.
+          로그인 시 MoaAI의{' '}
+          <Link
+            to="/terms"
+            className="underline underline-offset-2 transition-colors hover:text-slate-600"
+          >
+            서비스 이용약관
+          </Link>{' '}
+          및{' '}
+          <Link
+            to="/privacy"
+            className="underline underline-offset-2 transition-colors hover:text-slate-600"
+          >
+            개인정보 처리방침
+          </Link>
+          에 동의하게 됩니다.
         </p>
       </section>
     </div>

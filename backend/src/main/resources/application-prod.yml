@@ -1,0 +1,14 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update} # 첫 배포로 테이블 생성 후 서버 .env에서 validate로 변경 권장
+    show-sql: false
+    properties:
+      hibernate:
+        "[format_sql]": false
+
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false} # 포트폴리오 시연용으로 열어둘 거면 서버 .env에 true
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}

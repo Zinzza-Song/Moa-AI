@@ -11,9 +11,11 @@ import { NewsCreatePage } from './pages/NewsCreatePage';
 import { NewsDetailPage } from './pages/NewsDetailPage';
 import { NewsPage } from './pages/NewsPage';
 import { OAuth2CallbackPage } from './pages/OAuth2CallbackPage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { PromptCreatePage } from './pages/PromptCreatePage';
 import { PromptDetailPage } from './pages/PromptDetailPage';
 import { PromptEditPage } from './pages/PromptEditPage';
+import { TermsPage } from './pages/TermsPage';
 
 export function App() {
   return (
@@ -27,6 +29,8 @@ export function App() {
             <Route path="/news/:id" element={<NewsDetailPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/oauth2/callback" element={<OAuth2CallbackPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
 
             <Route element={<ProtectedRoute />}>
               <Route path="/mypage" element={<MyPage />} />

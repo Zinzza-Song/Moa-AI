@@ -45,9 +45,11 @@ export function Header() {
             to="/"
             className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-900"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <img
+              src="/logo.png"
+              alt="MoaAI"
+              className="h-8 w-8 rounded-lg object-cover shadow-sm"
+            />
             <span>MoaAI</span>
           </Link>
 
