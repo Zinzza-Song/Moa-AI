@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Copy,
+  FileText,
   Heart,
   PlusCircle,
   Search,
   Sparkles,
+  TrendingUp,
   Wand2,
 } from 'lucide-react';
 import { getPopularPrompts, getPrompts } from '../api/prompt';
+import { getPublicStatsSummary } from '../api/stats';
 import { PromptCard } from '../components/prompt/PromptCard';
 import {
   AI_MODELS,
@@ -27,9 +31,12 @@ import type {
   PromptResponse,
   PromptSortBy,
 } from '../types/prompt';
+import type { PublicStatsSummaryResponse } from '../types/stats';
 
 export function HomePage() {
   const [popularPrompts, setPopularPrompts] = useState<PromptResponse[]>([]);
+  const [publicStats, setPublicStats] =
+    useState<PublicStatsSummaryResponse | null>(null);
   const [promptsPage, setPromptsPage] =
     useState<PageResponse<PromptResponse> | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -72,17 +79,20 @@ export function HomePage() {
 
   useEffect(() => {
     let mounted = true;
-    async function fetchPopular() {
-      try {
-        const data = await getPopularPrompts(5);
-        if (mounted) {
-          setPopularPrompts(data);
-        }
-      } catch {
-        // 인기 프롬프트 로드 실패 시 섹션을 숨김 처리
+    async function fetchPopularAndStats() {
+      const [popularRes, statsRes] = await Promise.allSettled([
+        getPopularPrompts(5),
+        getPublicStatsSummary(),
+      ]);
+      if (!mounted) return;
+      if (popularRes.status === 'fulfilled') {
+        setPopularPrompts(popularRes.value);
+      }
+      if (statsRes.status === 'fulfilled') {
+        setPublicStats(statsRes.value);
       }
     }
-    void fetchPopular();
+    void fetchPopularAndStats();
     return () => {
       mounted = false;
     };
@@ -142,6 +152,61 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 공개 서비스 현황 요약 */}
+      {publicStats && (
+        <section className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-5">
+          <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5">
+            <FileText className="h-4 w-4 shrink-0 text-indigo-600" />
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500">등록 프롬프트</p>
+              <p className="text-sm font-bold text-slate-900">
+                {publicStats.totalPrompts.toLocaleString()}개
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5">
+            <TrendingUp className="h-4 w-4 shrink-0 text-emerald-600" />
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500">최근 7일 신규</p>
+              <p className="text-sm font-bold text-slate-900">
+                +{publicStats.last7DaysNewPrompts.toLocaleString()}개
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5">
+            <Heart className="h-4 w-4 shrink-0 text-rose-500" />
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500">누적 좋아요</p>
+              <p className="text-sm font-bold text-slate-900">
+                {publicStats.totalLikes.toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5">
+            <Bookmark className="h-4 w-4 shrink-0 text-amber-500" />
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500">누적 북마크</p>
+              <p className="text-sm font-bold text-slate-900">
+                {publicStats.totalBookmarks.toLocaleString()}
+              </p>
+            </div>
+          </div>
+
+          <div className="col-span-2 flex items-center gap-2.5 rounded-xl bg-slate-50 px-3.5 py-2.5 sm:col-span-1">
+            <Copy className="h-4 w-4 shrink-0 text-indigo-500" />
+            <div className="min-w-0">
+              <p className="text-[11px] text-slate-500">누적 복사</p>
+              <p className="text-sm font-bold text-slate-900">
+                {publicStats.totalCopies.toLocaleString()}회
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 실시간 인기 프롬프트 TOP 5 */}
       {popularPrompts.length > 0 && (

@@ -15,6 +15,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -89,4 +90,22 @@ public interface PromptRepository extends JpaRepository<Prompt, Long> {
   Page<Prompt> findByUserIdOrderByCreatedAtDesc(Long userId, Pageable pageable);
 
   long countByUserId(Long userId);
+
+  // 통계/대시보드 집계용
+  long countByCreatedAtGreaterThanEqual(LocalDateTime start);
+
+  @Query("SELECT COALESCE(SUM(p.likeCount), 0) FROM Prompt p")
+  long sumAllLikeCount();
+
+  @Query("SELECT COALESCE(SUM(p.bookmarkCount), 0) FROM Prompt p")
+  long sumAllBookmarkCount();
+
+  @Query("SELECT COALESCE(SUM(p.copyCount), 0) FROM Prompt p")
+  long sumAllCopyCount();
+
+  @EntityGraph(attributePaths = { "user" })
+  List<Prompt> findTop5ByOrderByLikeCountDescCreatedAtDesc();
+
+  @EntityGraph(attributePaths = { "user" })
+  List<Prompt> findTop5ByOrderByBookmarkCountDescCreatedAtDesc();
 }

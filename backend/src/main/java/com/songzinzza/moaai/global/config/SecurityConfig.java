@@ -53,7 +53,7 @@ public class SecurityConfig {
             .permitAll()
             .requestMatchers("/oauth2/**", "/login/oauth2/**", "/api/auth/reissue")
             .permitAll()
-            .requestMatchers(HttpMethod.GET, "/api/prompts/**", "/api/news/**", "/uploads/**")
+            .requestMatchers(HttpMethod.GET, "/api/prompts/**", "/api/news/**", "/api/stats/**", "/uploads/**")
             .permitAll()
             .requestMatchers(HttpMethod.POST, "/api/prompts/*/copy").permitAll()
             .requestMatchers("/api/admin/**").hasRole("ADMIN")

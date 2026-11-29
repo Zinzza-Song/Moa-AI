@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
+  BarChart3,
   LogIn,
   LogOut,
   Menu,
@@ -60,6 +61,12 @@ export function Header() {
                 <span>{label}</span>
               </NavLink>
             ))}
+            {isAuthenticated && user?.role === 'ADMIN' && (
+              <NavLink to="/admin/dashboard" className={navLinkClass}>
+                <BarChart3 className="h-4 w-4" />
+                <span>대시보드</span>
+              </NavLink>
+            )}
           </nav>
         </div>
 
@@ -140,6 +147,16 @@ export function Header() {
                 <span>{label}</span>
               </NavLink>
             ))}
+            {isAuthenticated && user?.role === 'ADMIN' && (
+              <NavLink
+                to="/admin/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className={navLinkClass}
+              >
+                <BarChart3 className="h-4 w-4" />
+                <span>대시보드</span>
+              </NavLink>
+            )}
             <div className="mt-2 flex flex-col gap-2 border-t border-slate-100 pt-3">
               <Link
                 to="/prompts/new"

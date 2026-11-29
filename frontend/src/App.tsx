@@ -4,6 +4,7 @@ import { AdminRoute } from './components/auth/AdminRoute';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import { Layout } from './components/layout/Layout';
 import { AuthProvider } from './context/AuthContext';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { AiRefinePage } from './pages/AiRefinePage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -42,6 +43,7 @@ export function App() {
             </Route>
 
             <Route element={<AdminRoute />}>
+              <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/news/new" element={<NewsCreatePage />} />
             </Route>
           </Route>

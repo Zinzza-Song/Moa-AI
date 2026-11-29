@@ -139,3 +139,7 @@ app:
     api-key: ${YOUTUBE_API_KEY:}
     keyword: "AI 뉴스 AI 트렌드"
     max-results: 15
+
+ga:
+  property-id: ${GA_PROPERTY_ID:}
+  credentials-path: ${GA_CREDENTIALS_PATH:}

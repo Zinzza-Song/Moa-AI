@@ -45,8 +45,11 @@ services:
       APP_UPLOAD_DIR: /app/uploads
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      GA_PROPERTY_ID: ${GA_PROPERTY_ID:-}
+      GA_CREDENTIALS_PATH: ${GA_CREDENTIALS_PATH:-/app/secrets/ga4-service-account.json}
     volumes:
       - uploads-data:/app/uploads
+      - ./secrets/ga4-service-account.json:/app/secrets/ga4-service-account.json:ro
 
   frontend:
     build:

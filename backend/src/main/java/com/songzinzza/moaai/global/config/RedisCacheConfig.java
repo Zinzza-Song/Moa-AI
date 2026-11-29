@@ -21,6 +21,8 @@ public class RedisCacheConfig {
   public static final String PROMPT_LIST = "prompt:list";
   public static final String PROMPT_DETAIL = "prompt:detail";
   public static final String AI_VIDEOS = "aiVideos";
+  public static final String ADMIN_DASHBOARD = "admin:dashboard";
+  public static final String PUBLIC_STATS_SUMMARY = "stats:summary";
 
   @Bean
   public RedisCacheManager cacheManager(RedisConnectionFactory connectionFactory) {
@@ -37,6 +39,8 @@ public class RedisCacheConfig {
     cacheConfigs.put(NEWS_DETAIL, defaultConfig.entryTtl(Duration.ofMinutes(30)));
     cacheConfigs.put(PROMPT_LIST, defaultConfig.entryTtl(Duration.ofMinutes(5)));
     cacheConfigs.put(PROMPT_DETAIL, defaultConfig.entryTtl(Duration.ofMinutes(10)));
+    cacheConfigs.put(ADMIN_DASHBOARD, defaultConfig.entryTtl(Duration.ofMinutes(15)));
+    cacheConfigs.put(PUBLIC_STATS_SUMMARY, defaultConfig.entryTtl(Duration.ofMinutes(5)));
 
     return RedisCacheManager.builder(connectionFactory)
         .cacheDefaults(defaultConfig)
