@@ -1,6 +1,8 @@
 package com.songzinzza.moaai.domain.user.service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.springframework.cache.annotation.CacheEvict;
@@ -16,6 +18,7 @@ import com.songzinzza.moaai.domain.prompt.entity.Prompt;
 import com.songzinzza.moaai.domain.prompt.repository.PromptBookmarkRepository;
 import com.songzinzza.moaai.domain.prompt.repository.PromptLikeRepository;
 import com.songzinzza.moaai.domain.prompt.repository.PromptRepository;
+import com.songzinzza.moaai.domain.user.dto.AdminUserResponse;
 import com.songzinzza.moaai.domain.user.dto.MyPageSummaryResponse;
 import com.songzinzza.moaai.domain.user.dto.UserProfileUpdateRequest;
 import com.songzinzza.moaai.domain.user.dto.UserResponse;
@@ -141,5 +144,28 @@ public class UserService {
       imageStorageService.delete(oldImageUrl);
 
     return UserResponse.from(user);
+  }
+
+  public PageResponse<AdminUserResponse> getAdminUsers(String keyword, Pageable pageable) {
+    String normalizedKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+    Page<User> usersPage = userRepository.searchAdminUsers(normalizedKeyword, pageable);
+
+    List<Long> userIds = usersPage.getContent().stream()
+        .map(User::getId)
+        .toList();
+
+    Map<Long, Long> promptCountMap = new HashMap<>();
+    if (!userIds.isEmpty()) {
+      for (Object[] row : promptRepository.countPromptsByUserIds(userIds)) {
+        Long uid = (Long) row[0];
+        Long count = (Long) row[1];
+        promptCountMap.put(uid, count);
+      }
+    }
+
+    Page<AdminUserResponse> responsePage = usersPage.map(
+        user -> AdminUserResponse.of(user, promptCountMap.getOrDefault(user.getId(), 0L)));
+
+    return PageResponse.from(responsePage);
   }
 }

@@ -1,3 +1,5 @@
+import type { Role, SocialProvider } from './auth';
+
 export interface TopPromptStat {
   id: number;
   title: string;
@@ -49,4 +51,20 @@ export interface PublicStatsSummaryResponse {
   totalCopies: number;
   topPopularPrompts: TopPromptStat[];
   updatedAt: string;
+}
+
+export interface AdminUserResponse {
+  id: number;
+  nickname: string;
+  email: string;
+  role: Role;
+  provider: SocialProvider;
+  createdAt: string;
+  promptCount: number;
+}
+
+export interface AdminUserListParams {
+  page?: number;
+  size?: number;
+  keyword?: string;
 }

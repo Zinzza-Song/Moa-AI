@@ -108,4 +108,12 @@ public interface PromptRepository extends JpaRepository<Prompt, Long> {
 
   @EntityGraph(attributePaths = { "user" })
   List<Prompt> findTop5ByOrderByBookmarkCountDescCreatedAtDesc();
+
+  @Query("""
+      SELECT p.user.id, COUNT(p)
+      FROM Prompt p
+      WHERE p.user.id IN :userIds
+      GROUP BY p.user.id
+      """)
+  List<Object[]> countPromptsByUserIds(@Param("userIds") Collection<Long> userIds);
 }

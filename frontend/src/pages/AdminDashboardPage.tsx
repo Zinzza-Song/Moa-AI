@@ -1,29 +1,43 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
   BarChart3,
   Bookmark,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Eye,
   FileText,
   Heart,
   Loader2,
   RefreshCw,
+  Search,
   ShieldCheck,
   UserPlus,
   Users,
   Wand2,
 } from 'lucide-react';
-import { getAdminDashboard, refreshAdminDashboard } from '../api/stats';
+import {
+  getAdminDashboard,
+  getAdminUsers,
+  refreshAdminDashboard,
+} from '../api/stats';
 import {
   AI_MODEL_LABEL_MAP,
   CATEGORY_LABEL_MAP,
   extractApiError,
 } from '../constants/promptOptions';
+import type { PageResponse } from '../types/api';
 import type { AiModel, PromptCategory } from '../types/prompt';
-import type { AdminDashboardResponse, TopPromptStat } from '../types/stats';
+import type {
+  AdminDashboardResponse,
+  AdminUserResponse,
+  TopPromptStat,
+} from '../types/stats';
+
+type AdminTab = 'stats' | 'users';
 
 function formatTimestamp(isoString: string): string {
   if (!isoString) return '-';
@@ -125,12 +139,22 @@ function PromptRankList({
 }
 
 export function AdminDashboardPage() {
+  const [activeTab, setActiveTab] = useState<AdminTab>('stats');
+
   const [dashboard, setDashboard] = useState<AdminDashboardResponse | null>(
     null,
   );
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [usersPage, setUsersPage] =
+    useState<PageResponse<AdminUserResponse> | null>(null);
+  const [isUsersLoading, setIsUsersLoading] = useState<boolean>(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [userSearchInput, setUserSearchInput] = useState<string>('');
+  const [userKeyword, setUserKeyword] = useState<string>('');
+  const [userPageNum, setUserPageNum] = useState<number>(0);
 
   const loadDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -152,6 +176,45 @@ export function AdminDashboardPage() {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  const loadUsers = useCallback(async () => {
+    setIsUsersLoading(true);
+    setUsersError(null);
+    try {
+      const data = await getAdminUsers({
+        keyword: userKeyword || undefined,
+        page: userPageNum,
+        size: 10,
+      });
+      setUsersPage(data);
+    } catch (error) {
+      const { message } = extractApiError(
+        error,
+        '회원 목록을 불러오지 못했습니다.',
+      );
+      setUsersError(message);
+    } finally {
+      setIsUsersLoading(false);
+    }
+  }, [userKeyword, userPageNum]);
+
+  useEffect(() => {
+    if (activeTab === 'users') {
+      void loadUsers();
+    }
+  }, [activeTab, loadUsers]);
+
+  const handleUserSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    setUserPageNum(0);
+    setUserKeyword(userSearchInput.trim());
+  };
+
+  const handleResetUserSearch = () => {
+    setUserSearchInput('');
+    setUserKeyword('');
+    setUserPageNum(0);
+  };
 
   const handleRefresh = async () => {
     if (isRefreshing) return;
@@ -211,7 +274,53 @@ export function AdminDashboardPage() {
         </div>
       </section>
 
-      {errorMessage && (
+      {/* 상단 탭 전환 */}
+      <div className="flex items-center justify-between border-b border-slate-200">
+        <div className="flex gap-1" role="tablist" aria-label="관리자 메뉴 탭">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'stats'}
+            onClick={() => setActiveTab('stats')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+              activeTab === 'stats'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" />
+            <span>대시보드 통계</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'users'}
+            onClick={() => setActiveTab('users')}
+            className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+              activeTab === 'users'
+                ? 'border-indigo-600 text-indigo-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Users className="h-4 w-4" />
+            <span>회원 관리</span>
+          </button>
+        </div>
+
+        {activeTab === 'users' && !isUsersLoading && !usersError && usersPage && (
+          <span className="hidden text-xs text-slate-500 sm:inline">
+            총{' '}
+            <strong className="font-semibold text-slate-800">
+              {usersPage.totalElements.toLocaleString()}
+            </strong>
+            명의 회원
+          </span>
+        )}
+      </div>
+
+      {activeTab === 'stats' ? (
+        <>
+          {errorMessage && (
         <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
           <p className="font-medium">{errorMessage}</p>
         </div>
@@ -308,7 +417,7 @@ export function AdminDashboardPage() {
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-                  <span>프롬프트 복사 (`prompt_copy`)</span>
+                  <span>프롬프트 복사</span>
                   <Copy className="h-4 w-4 text-amber-600" />
                 </div>
                 <p className="mt-2 text-2xl font-bold text-slate-900">
@@ -324,7 +433,7 @@ export function AdminDashboardPage() {
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
                 <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-                  <span>AI 개선 성공 (`prompt_improve`)</span>
+                  <span>AI 개선 성공</span>
                   <Wand2 className="h-4 w-4 text-indigo-600" />
                 </div>
                 <p className="mt-2 text-2xl font-bold text-slate-900">
@@ -345,7 +454,7 @@ export function AdminDashboardPage() {
                 <Eye className="h-5 w-5 text-indigo-600" />
                 <div>
                   <p className="text-sm font-bold text-slate-900">
-                    페이지 조회수 (`page_view`)
+                    페이지 조회수
                   </p>
                   <p className="text-xs text-slate-500">
                     Google Analytics 4 기준
@@ -442,6 +551,188 @@ export function AdminDashboardPage() {
             </section>
           </>
         )
+      )}
+        </>
+      ) : (
+        /* 회원 관리 탭 */
+        <div className="space-y-5">
+          {/* 닉네임·이메일 검색창 */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+            <form
+              onSubmit={handleUserSearchSubmit}
+              className="flex flex-wrap gap-2"
+            >
+              <div className="relative min-w-56 flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={userSearchInput}
+                  onChange={(e) => setUserSearchInput(e.target.value)}
+                  placeholder="닉네임 또는 이메일로 검색..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="cursor-pointer rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-slate-800"
+              >
+                검색
+              </button>
+              {userKeyword && (
+                <button
+                  type="button"
+                  onClick={handleResetUserSearch}
+                  className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  초기화
+                </button>
+              )}
+            </form>
+          </section>
+
+          {usersError ? (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+              <p className="text-sm font-medium text-red-700">{usersError}</p>
+              <button
+                type="button"
+                onClick={() => void loadUsers()}
+                className="mt-4 cursor-pointer rounded-xl bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+              >
+                다시 시도
+              </button>
+            </div>
+          ) : isUsersLoading ? (
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="space-y-3">
+                {Array.from({ length: 5 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-12 animate-pulse rounded-xl bg-slate-100"
+                  />
+                ))}
+              </div>
+            </div>
+          ) : !usersPage || usersPage.content.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+              <Users className="mx-auto h-10 w-10 text-slate-300" />
+              <h2 className="mt-3 text-base font-semibold text-slate-900">
+                {userKeyword
+                  ? '검색 조건에 맞는 회원이 없습니다'
+                  : '등록된 회원이 없습니다'}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {userKeyword
+                  ? '다른 닉네임이나 이메일 키워드로 다시 검색해 보세요.'
+                  : '아직 가입한 회원이 없습니다.'}
+              </p>
+            </div>
+          ) : (
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
+                      <th className="px-4 py-3">ID</th>
+                      <th className="px-4 py-3">닉네임</th>
+                      <th className="px-4 py-3">이메일</th>
+                      <th className="px-4 py-3">가입 방식</th>
+                      <th className="px-4 py-3">권한</th>
+                      <th className="px-4 py-3 text-right">작성 프롬프트</th>
+                      <th className="px-4 py-3">가입일시</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {usersPage.content.map((member) => (
+                      <tr
+                        key={member.id}
+                        className="transition-colors hover:bg-slate-50/70"
+                      >
+                        <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                          #{member.id}
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-900">
+                          {member.nickname}
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {member.email}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                            {member.provider}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                              member.role === 'ADMIN'
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {member.role}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-slate-800">
+                          {member.promptCount.toLocaleString()}개
+                        </td>
+                        <td className="px-4 py-3 text-xs whitespace-nowrap text-slate-500">
+                          {formatTimestamp(member.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* 페이지네이션 */}
+          {usersPage && usersPage.totalPages > 1 && (
+            <nav
+              aria-label="회원 목록 페이지네이션"
+              className="flex items-center justify-center gap-1.5 pt-1"
+            >
+              <button
+                type="button"
+                disabled={userPageNum === 0}
+                onClick={() =>
+                  setUserPageNum((prev) => Math.max(0, prev - 1))
+                }
+                className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="이전 페이지"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+
+              {Array.from({ length: usersPage.totalPages }).map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setUserPageNum(idx)}
+                  className={`h-9 min-w-9 cursor-pointer rounded-lg px-3 text-sm font-medium transition-colors ${
+                    userPageNum === idx
+                      ? 'bg-indigo-600 text-white'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                disabled={
+                  usersPage.last || userPageNum >= usersPage.totalPages - 1
+                }
+                onClick={() => setUserPageNum((prev) => prev + 1)}
+                className="inline-flex cursor-pointer items-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                aria-label="다음 페이지"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </nav>
+          )}
+        </div>
       )}
     </div>
   );
