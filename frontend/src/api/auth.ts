@@ -56,7 +56,7 @@ export async function getMySummary(): Promise<UserSummaryResponse> {
 
 export async function getMyPrompts(
   page = 0,
-  size = 12,
+  size = 6,
 ): Promise<PageResponse<PromptResponse>> {
   const { data } = await apiClient.get<
     ApiResponse<PageResponse<PromptResponse>>
@@ -68,7 +68,7 @@ export async function getMyPrompts(
 
 export async function getMyLikedPrompts(
   page = 0,
-  size = 12,
+  size = 6,
 ): Promise<PageResponse<PromptResponse>> {
   const { data } = await apiClient.get<
     ApiResponse<PageResponse<PromptResponse>>
@@ -80,7 +80,7 @@ export async function getMyLikedPrompts(
 
 export async function getMyBookmarkedPrompts(
   page = 0,
-  size = 12,
+  size = 6,
 ): Promise<PageResponse<PromptResponse>> {
   const { data } = await apiClient.get<
     ApiResponse<PageResponse<PromptResponse>>

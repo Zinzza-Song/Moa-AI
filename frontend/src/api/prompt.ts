@@ -19,7 +19,7 @@ export async function getPrompts(
       ...(params.aiModel ? { aiModel: params.aiModel } : {}),
       ...(params.keyword?.trim() ? { keyword: params.keyword.trim() } : {}),
       page: params.page ?? 0,
-      size: params.size ?? 12,
+      size: params.size ?? 6,
       sortBy: params.sortBy ?? 'createdAt',
     },
   });

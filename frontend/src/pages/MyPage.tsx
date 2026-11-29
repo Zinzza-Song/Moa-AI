@@ -109,10 +109,10 @@ export function MyPage() {
     try {
       const data =
         activeTab === 'prompts'
-          ? await getMyPrompts(page, 12)
+          ? await getMyPrompts(page, 6)
           : activeTab === 'likes'
-            ? await getMyLikedPrompts(page, 12)
-            : await getMyBookmarkedPrompts(page, 12);
+            ? await getMyLikedPrompts(page, 6)
+            : await getMyBookmarkedPrompts(page, 6);
       setPromptsPage(data);
     } catch (error) {
       const { message } = extractApiError(

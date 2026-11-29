@@ -15,6 +15,12 @@ import { AI_MODELS, extractApiError } from '../constants/promptOptions';
 import type { PromptRefineResponse } from '../types/ai';
 import type { AiModel } from '../types/prompt';
 
+interface RefineInputSnapshot {
+  originalPrompt: string;
+  targetModel: AiModel | '';
+  goal: string;
+}
+
 export function AiRefinePage() {
   const navigate = useNavigate();
 
@@ -29,7 +35,17 @@ export function AiRefinePage() {
     message: string;
   } | null>(null);
   const [result, setResult] = useState<PromptRefineResponse | null>(null);
+  const [lastRefinedInput, setLastRefinedInput] =
+    useState<RefineInputSnapshot | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+
+  const isSameAsLastRefined = Boolean(
+    result &&
+      lastRefinedInput &&
+      originalPrompt.trim() === lastRefinedInput.originalPrompt &&
+      targetModel === lastRefinedInput.targetModel &&
+      goal.trim() === lastRefinedInput.goal,
+  );
 
   useEffect(() => {
     let mounted = true;
@@ -51,7 +67,7 @@ export function AiRefinePage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (isSubmitting || isSameAsLastRefined) return;
 
     const trimmedPrompt = originalPrompt.trim();
     if (!trimmedPrompt) {
@@ -73,6 +89,11 @@ export function AiRefinePage() {
       });
       setResult(response);
       setRemainingCount(response.remainingDailyCount);
+      setLastRefinedInput({
+        originalPrompt: trimmedPrompt,
+        targetModel,
+        goal: goal.trim(),
+      });
     } catch (error) {
       const { status, code, message } = extractApiError(
         error,
@@ -251,13 +272,22 @@ export function AiRefinePage() {
           <div className="flex justify-end">
             <button
               type="submit"
-              disabled={isSubmitting || remainingCount === 0}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isSubmitting || remainingCount === 0 || isSameAsLastRefined}
+              className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${
+                isSameAsLastRefined
+                  ? 'border border-slate-200 bg-slate-100 text-slate-500'
+                  : 'cursor-pointer bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60'
+              }`}
             >
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   <span>Gemini가 프롬프트를 개선 중입니다...</span>
+                </>
+              ) : isSameAsLastRefined ? (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-slate-400" />
+                  <span>개선 완료 (내용 수정 시 재시도 가능)</span>
                 </>
               ) : (
                 <>

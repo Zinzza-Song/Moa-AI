@@ -52,7 +52,7 @@ export function HomePage() {
         keyword: keyword || undefined,
         sortBy,
         page,
-        size: 12,
+        size: 6,
       });
       setPromptsPage(data);
     } catch (error) {
