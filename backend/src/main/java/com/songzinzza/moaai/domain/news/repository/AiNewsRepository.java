@@ -1,8 +1,11 @@
 package com.songzinzza.moaai.domain.news.repository;
 
+import java.time.LocalDateTime;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,4 +26,8 @@ public interface AiNewsRepository extends JpaRepository<AiNews, Long> {
       Pageable pageable);
 
   boolean existsByOriginalUrl(String originalUrl);
+
+  @Modifying
+  @Query("DELETE FROM AiNews n WHERE n.publishedAt < :threshold")
+  int deleteOldNews(@Param("threshold") LocalDateTime threshold);
 }

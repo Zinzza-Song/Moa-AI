@@ -1,5 +1,7 @@
 package com.songzinzza.moaai.domain.news.scheduler;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import org.springframework.cache.annotation.CacheEvict;
@@ -52,6 +54,10 @@ public class AiNewsScheduler {
         count++;
       }
     }
+
+    LocalDateTime thirtyDaysAgo = LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusDays(30);
+    int deletedVideoCount = aiVideoRepository.deleteOldVideos(thirtyDaysAgo);
+    log.info("30일 경과 AI 유튜브 영상 일괄 삭제 완료 - {}건", deletedVideoCount);
 
     log.info("유튜브 AI 최신 영상 수집 완료 - 신규 등록: {}건", count);
   }

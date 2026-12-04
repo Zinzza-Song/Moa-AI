@@ -1,5 +1,7 @@
 package com.songzinzza.moaai.domain.news.service;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -16,6 +18,7 @@ import com.songzinzza.moaai.domain.news.repository.AiNewsRepository;
 import com.songzinzza.moaai.domain.news.service.RssFeedParser.RssFeedItem;
 import com.songzinzza.moaai.global.config.RedisCacheConfig;
 
+import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -50,6 +53,7 @@ public class AiNewsCollectService {
     this.cacheManager = cacheManager;
   }
 
+  @Transactional
   public AiNewsCollectResponse collectAll() {
     int totalFetched = 0;
     int savedCount = 0;
@@ -128,6 +132,10 @@ public class AiNewsCollectService {
       if (newsListCache != null)
         newsListCache.clear();
     }
+
+    LocalDateTime thirtyDaysAgo = LocalDateTime.now(ZoneId.of("Asia/Seoul")).minusDays(30);
+    int deltedNewsCount = aiNewsRepository.deleteOldNews(thirtyDaysAgo);
+    log.info("30일 경과 AI 뉴스 일괄 삭제 완료- {}건", deltedNewsCount);
 
     return new AiNewsCollectResponse(totalFetched, savedCount, skippedCount, failedCount);
   }
