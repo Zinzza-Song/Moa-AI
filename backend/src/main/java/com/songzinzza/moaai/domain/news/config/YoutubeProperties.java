@@ -13,6 +13,6 @@ import lombok.Setter;
 public class YoutubeProperties {
   private boolean enabled = true;
   private String apiKey;
-  private String keyword = "AI 뉴스 AI 트렌드";
+  private String keyword = "(ChatGPT|Claude|Gemini|OpenAI|Anthropic|LLM|AI) (업데이트|출시|뉴스|update|release)";
   private int maxResults = 15;
 }
